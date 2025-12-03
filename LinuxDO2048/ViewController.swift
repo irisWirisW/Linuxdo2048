@@ -5,6 +5,7 @@
 
 import Cocoa
 import SnapKit
+import GlyphixTextFx
 
 class ViewController: NSViewController {
 
@@ -18,7 +19,9 @@ class ViewController: NSViewController {
   private lazy var tokenTextField: NSTextField = {
     let textField = ShortcutTextField(frame: .zero)
     textField.placeholderString = "Enter JWT token"
-    textField.stringValue = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NjQ3MTA1NTgsImlhdCI6MTc2NDYyNDE1OCwidXNlcl9pZCI6IjFlYTYxMzM2LTk1ZjctNDE5MC1hYjc2LTZlNmVkMmRlMmYzNSJ9.O_BLaglzYMD8lS6fyIzmhuvke_WBB6QisMVynKHMsFI"
+    if let savedToken = UserDefaults.standard.string(forKey: "LinuxDO2048Token") {
+      textField.stringValue = savedToken
+    }
     return textField
   }()
 
@@ -72,9 +75,13 @@ class ViewController: NSViewController {
     return button
   }()
 
-  private lazy var scoreLabel: NSTextField = {
-    let label = NSTextField(labelWithString: "Score: 0")
-    label.font = NSFont.boldSystemFont(ofSize: 24)
+  private lazy var scoreLabel: GlyphixTextLabel = {
+    let label = GlyphixTextLabel()
+    label.font = NSFont.systemFont(ofSize: 24, weight: .bold)
+    label.textColor = .systemBlue
+    label.countsDown = false
+    label.isBlurEffectEnabled = false
+    label.text = "Score: 0"
     return label
   }()
 
@@ -228,6 +235,9 @@ class ViewController: NSViewController {
       return
     }
 
+    // 保存 Token，方便下次自动填充
+    UserDefaults.standard.set(token, forKey: "LinuxDO2048Token")
+
     let cookie = cookieTextField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
     webSocketManager.connect(token: token, cookie: cookie.isEmpty ? nil : cookie)
     connectButton.isEnabled = false
@@ -307,7 +317,7 @@ extension ViewController: WebSocketManagerDelegate {
       guard let self = self else { return }
       self.currentGameState = gameState
       self.gameView.updateBoard(gameState.board)
-	      self.scoreLabel.stringValue = "Score: \(gameState.score)"
+	      self.scoreLabel.text = "Score: \(gameState.score)"
 
 	      // 优先使用服务器返回的 message，如果没有再用本地默认文案
 	      let serverMessage = gameState.message?.trimmingCharacters(in: .whitespacesAndNewlines)

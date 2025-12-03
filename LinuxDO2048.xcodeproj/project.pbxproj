@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		03CB37EC2EDF2D2700FA7676 /* SnapKit in Frameworks */ = {isa = PBXBuildFile; productRef = 03CB37EB2EDF2D2700FA7676 /* SnapKit */; };
+		03CB37FD2EE0095A00FA7676 /* GlyphixTextFx in Frameworks */ = {isa = PBXBuildFile; productRef = 03CB37FC2EE0095A00FA7676 /* GlyphixTextFx */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,6 +58,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				03CB37EC2EDF2D2700FA7676 /* SnapKit in Frameworks */,
+				03CB37FD2EE0095A00FA7676 /* GlyphixTextFx in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -118,6 +120,7 @@
 			name = LinuxDO2048;
 			packageProductDependencies = (
 				03CB37EB2EDF2D2700FA7676 /* SnapKit */,
+				03CB37FC2EE0095A00FA7676 /* GlyphixTextFx */,
 			);
 			productName = LinuxDO2048;
 			productReference = 036988B72EDF1F3D00932441 /* LinuxDO2048.app */;
@@ -203,6 +206,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				03CB37EA2EDF2D2700FA7676 /* XCRemoteSwiftPackageReference "SnapKit" */,
+				03CB37FB2EE0095A00FA7676 /* XCRemoteSwiftPackageReference "GlyphixTextFx" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 036988B82EDF1F3D00932441 /* Products */;
@@ -596,6 +600,14 @@
 				minimumVersion = 5.7.1;
 			};
 		};
+		03CB37FB2EE0095A00FA7676 /* XCRemoteSwiftPackageReference "GlyphixTextFx" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ktiays/GlyphixTextFx.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.3.6;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -603,6 +615,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 03CB37EA2EDF2D2700FA7676 /* XCRemoteSwiftPackageReference "SnapKit" */;
 			productName = SnapKit;
+		};
+		03CB37FC2EE0095A00FA7676 /* GlyphixTextFx */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 03CB37FB2EE0095A00FA7676 /* XCRemoteSwiftPackageReference "GlyphixTextFx" */;
+			productName = GlyphixTextFx;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
