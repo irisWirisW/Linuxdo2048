@@ -46,10 +46,10 @@ struct MergeResult {
   let merges: [MergeInfo]
 }
 
-class GameView: NSView {
-  private var board: [[Int]] = Array(repeating: Array(repeating: 0, count: 4), count: 4)
-  private var tiles: [TileData] = []  // 当前棋盘上的所有方块
-  private var animatingTiles: [AnimatedTile] = []
+  class GameView: NSView {
+    private var board: [[Int]] = Array(repeating: Array(repeating: 0, count: 4), count: 4)
+    private var tiles: [TileData] = []  // 当前棋盘上的所有方块
+    private var animatingTiles: [AnimatedTile] = []
 
   private let tileSize: CGFloat = 80
   private let spacing: CGFloat = 10
@@ -58,11 +58,14 @@ class GameView: NSView {
   private var isAnimating = false
 
   // 预测数据
-  private var predictedBoard: [[Int]]?
-  private var predictedMerges: [MergeInfo] = []
-  private var previousTiles: [TileData] = []
-  private var lastMoveDirection: moveDirection = .noMove
+    private var predictedBoard: [[Int]]?
+    private var predictedMerges: [MergeInfo] = []
+    private var previousTiles: [TileData] = []
+    private var lastMoveDirection: moveDirection = .noMove
 
+    // 是否启用动画（自动播放时可以关闭以提升速度）
+    var animationsEnabled: Bool = true
+  
   override var isFlipped: Bool { true }
 
   override init(frame frameRect: NSRect) {
@@ -113,13 +116,14 @@ class GameView: NSView {
     needsDisplay = true
   }
 
-  // 在移动前调用，保存当前状态
-  func predictMove(direction: moveDirection) {
-    lastMoveDirection = direction
-    previousTiles = tiles
-    let result = simulateMove(board: board, direction: direction)
-    predictedBoard = result.board
-    predictedMerges = result.merges
+    // 在移动前调用，保存当前状态
+    func predictMove(direction: moveDirection) {
+      guard animationsEnabled else { return }
+      lastMoveDirection = direction
+      previousTiles = tiles
+      let result = simulateMove(board: board, direction: direction)
+      predictedBoard = result.board
+      predictedMerges = result.merges
   }
 
   // 简单模拟移动（不包括新方块生成）
@@ -127,8 +131,8 @@ class GameView: NSView {
     return BoardEngine.simulateMove(board: board, direction: direction)
   }
 
-  func updateBoard(_ newBoard: [[Int]]) {
-    self.board = newBoard
+    func updateBoard(_ newBoard: [[Int]]) {
+      self.board = newBoard
 
     // 创建新的方块列表
     var newTiles: [TileData] = []
@@ -140,8 +144,8 @@ class GameView: NSView {
       }
     }
 
-    // 如果有预测数据，使用它来创建动画
-    if let predicted = predictedBoard {
+      // 如果有预测数据，使用它来创建动画
+      if animationsEnabled, let predicted = predictedBoard {
       createAnimations(
         oldTiles: previousTiles, predictedBoard: predicted, predictedMerges: predictedMerges,
         actualBoard: newBoard, newTiles: newTiles)

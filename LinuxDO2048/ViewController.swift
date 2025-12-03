@@ -75,6 +75,12 @@ class ViewController: NSViewController {
     return button
   }()
 
+  private lazy var animationToggleButton: NSButton = {
+    let button = NSButton(checkboxWithTitle: "Animations", target: self, action: #selector(animationToggleChanged))
+    button.state = .on
+    return button
+  }()
+
   private lazy var scoreLabel: GlyphixTextLabel = {
     let label = GlyphixTextLabel()
     label.font = NSFont.systemFont(ofSize: 24, weight: .bold)
@@ -107,12 +113,14 @@ class ViewController: NSViewController {
   private var currentGameState: GameState?
   private let aiPlayer = AIPlayer()
   private var isAutoPlaying = false
+  private var animationsEnabledByUser = true
 
   override func viewDidLoad() {
     super.viewDidLoad()
 
     webSocketManager.delegate = self
     setupUI()
+    gameView.animationsEnabled = animationsEnabledByUser
   }
 
   override func viewDidAppear() {
@@ -137,7 +145,7 @@ class ViewController: NSViewController {
     cookieStackView.orientation = .horizontal
     cookieStackView.spacing = 8
 
-    let buttonStackView = NSStackView(views: [connectButton, disconnectButton, newGameButton, autoPlayButton])
+    let buttonStackView = NSStackView(views: [connectButton, disconnectButton, newGameButton, autoPlayButton, animationToggleButton])
     buttonStackView.orientation = .horizontal
     buttonStackView.spacing = 8
 
@@ -265,9 +273,22 @@ class ViewController: NSViewController {
     isAutoPlaying.toggle()
     if isAutoPlaying {
       autoPlayButton.title = "Stop Auto"
+      // 自动播放时强制关闭动画，加快速度，并禁用开关
+      gameView.animationsEnabled = false
+      animationToggleButton.isEnabled = false
       runAutoPlayStep()
     } else {
       autoPlayButton.title = "Auto Play"
+      // 恢复用户选择的动画开关状态
+      animationToggleButton.isEnabled = true
+      gameView.animationsEnabled = animationsEnabledByUser
+    }
+  }
+
+  @objc private func animationToggleChanged() {
+    animationsEnabledByUser = (animationToggleButton.state == .on)
+    if !isAutoPlaying {
+      gameView.animationsEnabled = animationsEnabledByUser
     }
   }
 
@@ -314,9 +335,9 @@ class ViewController: NSViewController {
 extension ViewController: WebSocketManagerDelegate {
   func didReceiveGameState(_ gameState: GameState) {
     DispatchQueue.main.async { [weak self] in
-      guard let self = self else { return }
-      self.currentGameState = gameState
-      self.gameView.updateBoard(gameState.board)
+	      guard let self = self else { return }
+	      self.currentGameState = gameState
+	      self.gameView.updateBoard(gameState.board)
 	      self.scoreLabel.text = "Score: \(gameState.score)"
 
 	      // 优先使用服务器返回的 message，如果没有再用本地默认文案
@@ -351,14 +372,14 @@ extension ViewController: WebSocketManagerDelegate {
 	        }
 
 	        if self.isAutoPlaying {
-	          // 添加一点延迟，让动画看起来更自然，也避免发送太快
-	          DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+	          // 自动播放时减少延迟，加快操作速度
+	          DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
 	            self.runAutoPlayStep()
 	          }
 	        }
 	      }
-    }
-  }
+	    }
+	  }
 
   func didDisconnect(error: Error?) {
     DispatchQueue.main.async { [weak self] in
