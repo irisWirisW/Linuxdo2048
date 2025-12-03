@@ -98,6 +98,13 @@ class ViewController: NSViewController {
     return label
   }()
 
+  private lazy var spawnStatsLabel: NSTextField = {
+    let label = NSTextField(labelWithString: "Spawn 2/4: -- / --")
+    label.font = NSFont.systemFont(ofSize: 12)
+    label.textColor = .secondaryLabelColor
+    return label
+  }()
+
   private lazy var gameView: GameView = {
     let view = GameView(frame: .zero)
     return view
@@ -114,6 +121,16 @@ class ViewController: NSViewController {
   private let aiPlayer = AIPlayer()
   private var isAutoPlaying = false
   private var animationsEnabledByUser = true
+
+  private struct PendingMove {
+    let boardBefore: [[Int]]
+    let scoreBefore: Int
+    let direction: moveDirection
+    let isAutoPlay: Bool
+    let timestamp: TimeInterval
+  }
+
+  private var pendingMove: PendingMove?
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -149,7 +166,7 @@ class ViewController: NSViewController {
     buttonStackView.orientation = .horizontal
     buttonStackView.spacing = 8
 
-    let scoreStackView = NSStackView(views: [scoreLabel, statusLabel])
+    let scoreStackView = NSStackView(views: [scoreLabel, statusLabel, spawnStatsLabel])
     scoreStackView.orientation = .vertical
     scoreStackView.spacing = 4
     scoreStackView.alignment = .leading
@@ -228,6 +245,15 @@ class ViewController: NSViewController {
     }
 
     if direction != .noMove {
+      if let state = currentGameState {
+        pendingMove = PendingMove(
+          boardBefore: state.board,
+          scoreBefore: state.score,
+          direction: direction,
+          isAutoPlay: false,
+          timestamp: Date().timeIntervalSince1970
+        )
+      }
       // 在发送移动前预测棋盘状态
       gameView.predictMove(direction: direction)
       webSocketManager.sendMove(direction: direction)
@@ -306,6 +332,13 @@ class ViewController: NSViewController {
         guard self.isAutoPlaying else { return }
         
         if bestMove != .noMove {
+          self.pendingMove = PendingMove(
+            boardBefore: gameState.board,
+            scoreBefore: gameState.score,
+            direction: bestMove,
+            isAutoPlay: true,
+            timestamp: Date().timeIntervalSince1970
+          )
           self.gameView.predictMove(direction: bestMove)
           self.webSocketManager.sendMove(direction: bestMove)
         } else {
@@ -333,12 +366,35 @@ class ViewController: NSViewController {
 }
 
 extension ViewController: WebSocketManagerDelegate {
-  func didReceiveGameState(_ gameState: GameState) {
-    DispatchQueue.main.async { [weak self] in
+	  func didReceiveGameState(_ gameState: GameState) {
+	    DispatchQueue.main.async { [weak self] in
 	      guard let self = self else { return }
 	      self.currentGameState = gameState
 	      self.gameView.updateBoard(gameState.board)
 	      self.scoreLabel.text = "Score: \(gameState.score)"
+
+	      // 分析这一步中新生成的 2/4，并更新统计与 UI
+	      if let move = self.pendingMove {
+	        self.pendingMove = nil
+	        GameAnalyticsManager.shared.recordStep(
+	          boardBefore: move.boardBefore,
+	          scoreBefore: move.scoreBefore,
+	          direction: move.direction,
+	          isAutoPlay: move.isAutoPlay,
+	          timestamp: move.timestamp,
+	          newState: gameState
+	        )
+
+	        let stats = GameAnalyticsManager.shared.currentSpawnStats()
+	        if stats.total > 0 {
+	          let p2 = Double(stats.two) / Double(stats.total) * 100.0
+	          let p4 = Double(stats.four) / Double(stats.total) * 100.0
+	          self.spawnStatsLabel.stringValue = String(
+	            format: "Spawn 2/4: %.1f%% / %.1f%%", p2, p4)
+	        } else {
+	          self.spawnStatsLabel.stringValue = "Spawn 2/4: -- / --"
+	        }
+	      }
 
 	      // 优先使用服务器返回的 message，如果没有再用本地默认文案
 	      let serverMessage = gameState.message?.trimmingCharacters(in: .whitespacesAndNewlines)
