@@ -23,7 +23,7 @@ func testGameDebugManager() {
     [0, 0, 0, 0],
   ]
   debugManager.captureState(board1)
-  debugManager.analyzeAndPrint(direction: "right")
+  debugManager.analyzeAndPrint(direction: .right)
 
   // 测试用例 2: 简单合并
   print("\n【测试 2】简单合并")
@@ -34,7 +34,7 @@ func testGameDebugManager() {
     [0, 0, 0, 0],
   ]
   debugManager.captureState(board2)
-  debugManager.analyzeAndPrint(direction: "right")
+  debugManager.analyzeAndPrint(direction: .right)
 
   // 测试用例 3: 你提到的问题场景
   print("\n【测试 3】三个2向右 - 修复后的正确行为")
@@ -45,7 +45,7 @@ func testGameDebugManager() {
     [0, 0, 0, 0],
   ]
   debugManager.captureState(board3)
-  debugManager.analyzeAndPrint(direction: "right")
+  debugManager.analyzeAndPrint(direction: .right)
 
   // 测试用例 4: 复杂场景
   print("\n【测试 4】复杂合并场景")
@@ -56,7 +56,7 @@ func testGameDebugManager() {
     [0, 0, 0, 0],
   ]
   debugManager.captureState(board4)
-  debugManager.analyzeAndPrint(direction: "right")
+  debugManager.analyzeAndPrint(direction: .right)
 
   // 测试用例 5: 向左移动
   print("\n【测试 5】向左移动")
@@ -67,7 +67,7 @@ func testGameDebugManager() {
     [0, 0, 0, 0],
   ]
   debugManager.captureState(board5)
-  debugManager.analyzeAndPrint(direction: "left")
+  debugManager.analyzeAndPrint(direction: .left)
 
   // 测试用例 6: 垂直移动
   print("\n【测试 6】向下移动")
@@ -78,7 +78,7 @@ func testGameDebugManager() {
     [0, 0, 0, 0],
   ]
   debugManager.captureState(board6)
-  debugManager.analyzeAndPrint(direction: "down")
+  debugManager.analyzeAndPrint(direction: .down)
 
   // 测试用例 7: 向上移动
   print("\n【测试 7】向上移动")
@@ -89,7 +89,7 @@ func testGameDebugManager() {
     [2, 0, 0, 0],
   ]
   debugManager.captureState(board7)
-  debugManager.analyzeAndPrint(direction: "up")
+  debugManager.analyzeAndPrint(direction: .up)
 
   print("\n═══════════════════════════════════════════════════════")
   print("  测试完成")

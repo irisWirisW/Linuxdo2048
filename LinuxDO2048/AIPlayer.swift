@@ -138,138 +138,59 @@ class AIPlayer {
     return smoothness
   }
   
-  // 计算单调性（方块值是否沿某个方向递增/递减）
-  private func calculateMonotonicity(board: [[Int]]) -> Double {
-    // scores for [left/right, up/down]
-    var totals = [0.0, 0.0, 0.0, 0.0]
-    
-    // Left/Right direction
-    for r in 0..<4 {
-      var current = 0
-      var next = current + 1
-      while next < 4 {
-        while next < 4 && board[r][next] == 0 {
-          next += 1
-        }
-        if next >= 4 { next -= 1 }
-        
-        let currentValue = board[r][current] != 0 ? log2(Double(board[r][current])) : 0
-        let nextValue = board[r][next] != 0 ? log2(Double(board[r][next])) : 0
-        
-        if currentValue > nextValue {
-          totals[0] += nextValue - currentValue
-        } else if nextValue > currentValue {
-          totals[1] += currentValue - nextValue
-        }
-        
-        current = next
-        next += 1
-      }
-    }
-    
-    // Up/Down direction
-    for c in 0..<4 {
-      var current = 0
-      var next = current + 1
-      while next < 4 {
-        while next < 4 && board[next][c] == 0 {
-          next += 1
-        }
-        if next >= 4 { next -= 1 }
-        
-        let currentValue = board[current][c] != 0 ? log2(Double(board[current][c])) : 0
-        let nextValue = board[next][c] != 0 ? log2(Double(board[next][c])) : 0
-        
-        if currentValue > nextValue {
-          totals[2] += nextValue - currentValue
-        } else if nextValue > currentValue {
-          totals[3] += currentValue - nextValue
-        }
-        
-        current = next
-        next += 1
-      }
-    }
-    
-    return max(totals[0], totals[1]) + max(totals[2], totals[3])
-  }
-  
-  // 简单的移动模拟，只返回是否移动了和新棋盘，不处理合并分数详情
-  private func simulateMove(board: [[Int]], direction: moveDirection) -> (moved: Bool, board: [[Int]]) {
-    var newBoard = board
-    var moved = false
-    
-    switch direction {
-    case .up:
-      for c in 0..<4 {
-        let col = (0..<4).map { board[$0][c] }
-        let (newCol, colMoved) = mergeLine(col)
-        if colMoved { moved = true }
-        for r in 0..<4 { newBoard[r][c] = newCol[r] }
-      }
-    case .down:
-      for c in 0..<4 {
-        let col = (0..<4).reversed().map { board[$0][c] }
-        let (newCol, colMoved) = mergeLine(col)
-        if colMoved { moved = true }
-        for r in 0..<4 { newBoard[3-r][c] = newCol[r] }
-      }
-    case .left:
-      for r in 0..<4 {
-        let row = board[r]
-        let (newRow, rowMoved) = mergeLine(row)
-        if rowMoved { moved = true }
-        newBoard[r] = newRow
-      }
-    case .right:
-      for r in 0..<4 {
-        let row = board[r].reversed() as [Int]
-        let (newRow, rowMoved) = mergeLine(row)
-        if rowMoved { moved = true }
-        newBoard[r] = newRow.reversed()
-      }
-    case .noMove:
-      break
-    }
-    
-    return (moved, newBoard)
-  }
-  
-  private func mergeLine(_ line: [Int]) -> ([Int], Bool) {
-    var nonZero = line.filter { $0 != 0 }
-    var merged: [Int] = []
-    var skip = false
-    var moved = false
-    
-    if nonZero.count != line.count {
-        // 如果有0被移除了，说明发生了移动（或者本来就是空的，但这里我们只关心非0元素的相对位置变化和合并）
-        // 严格来说，只要最终结果和原数组不一样就是moved。
-        // 为了简单，我们最后比较一下。
-    }
-    
-    for i in 0..<nonZero.count {
-      if skip {
-        skip = false
-        continue
-      }
-      
-      if i + 1 < nonZero.count && nonZero[i] == nonZero[i+1] {
-        merged.append(nonZero[i] * 2)
-        skip = true
-      } else {
-        merged.append(nonZero[i])
-      }
-    }
-    
-    // 补齐0
-    while merged.count < 4 {
-      merged.append(0)
-    }
-    
-    if merged != line {
-      moved = true
-    }
-    
-    return (merged, moved)
-  }
+	  // 计算单调性（方块值是否沿某个方向递增/递减）
+	  private func calculateMonotonicity(board: [[Int]]) -> Double {
+	    // scores for [left/right, up/down]
+	    var totals = [0.0, 0.0, 0.0, 0.0]
+	    
+	    // Left/Right direction
+	    for r in 0..<4 {
+	      var current = 0
+	      var next = current + 1
+	      while next < 4 {
+	        while next < 4 && board[r][next] == 0 {
+	          next += 1
+	        }
+	        if next >= 4 { next -= 1 }
+	        
+	        let currentValue = board[r][current] != 0 ? log2(Double(board[r][current])) : 0
+	        let nextValue = board[r][next] != 0 ? log2(Double(board[r][next])) : 0
+	        
+	        if currentValue > nextValue {
+	          totals[0] += nextValue - currentValue
+	        } else if nextValue > currentValue {
+	          totals[1] += currentValue - nextValue
+	        }
+	        
+	        current = next
+	        next += 1
+	      }
+	    }
+	    
+	    // Up/Down direction
+	    for c in 0..<4 {
+	      var current = 0
+	      var next = current + 1
+	      while next < 4 {
+	        while next < 4 && board[next][c] == 0 {
+	          next += 1
+	        }
+	        if next >= 4 { next -= 1 }
+	        
+	        let currentValue = board[current][c] != 0 ? log2(Double(board[current][c])) : 0
+	        let nextValue = board[next][c] != 0 ? log2(Double(board[next][c])) : 0
+	        
+	        if currentValue > nextValue {
+	          totals[2] += nextValue - currentValue
+	        } else if nextValue > currentValue {
+	          totals[3] += currentValue - nextValue
+	        }
+	        
+	        current = next
+	        next += 1
+	      }
+	    }
+	    
+	    return max(totals[0], totals[1]) + max(totals[2], totals[3])
+	  }
 }

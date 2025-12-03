@@ -17,7 +17,7 @@ struct TileMovement {
 
 // 移动分析结果
 struct MoveAnalysis {
-  let direction: String
+  let direction: moveDirection
   let originalBoard: [[Int]]
   let resultBoard: [[Int]]
   let movements: [TileMovement]
@@ -34,7 +34,7 @@ class GameDebugManager {
   }
 
   // 分析移动
-  func analyzeMove(direction: String) -> MoveAnalysis {
+  func analyzeMove(direction: moveDirection) -> MoveAnalysis {
     guard !currentBoard.isEmpty else {
       return MoveAnalysis(
         direction: direction,
@@ -182,40 +182,24 @@ class GameDebugManager {
   }
 
   // 获取方向箭头
-  private func getDirectionArrow(_ direction: String) -> String {
+  private func getDirectionArrow(_ direction: moveDirection) -> String {
     switch direction {
-    case "up": return "⬆️"
-    case "down": return "⬇️"
-    case "left": return "⬅️"
-    case "right": return "➡️"
-    default: return "❓"
+    case .up: return "⬆️"
+    case .down: return "⬇️"
+    case .left: return "⬅️"
+    case .right: return "➡️"
+    case .noMove: return "❓"
     }
   }
 
   // 模拟移动（使用 BoardEngine，与 GameView/AI 保持一致）
-  private func simulateMove(board: [[Int]], direction: String) -> MergeResult {
-    let dir: moveDirection
-    switch direction {
-    case "up": dir = .up
-    case "down": dir = .down
-    case "left": dir = .left
-    case "right": dir = .right
-    default: dir = .noMove
-    }
-    return BoardEngine.simulateMove(board: board, direction: dir)
+  private func simulateMove(board: [[Int]], direction: moveDirection) -> MergeResult {
+    return BoardEngine.simulateMove(board: board, direction: direction)
   }
 
   // 便捷方法：分析并立即打印
-  func analyzeAndPrint(direction: String) {
+  func analyzeAndPrint(direction: moveDirection) {
     let analysis = analyzeMove(direction: direction)
     printAnalysis(analysis)
   }
-}
-
-enum moveDirection: String, Codable {
-  case left = "left"
-  case right = "right"
-  case up = "up"
-  case down = "down"
-  case noMove = ""
 }
