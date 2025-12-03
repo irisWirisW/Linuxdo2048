@@ -10,17 +10,45 @@ struct GameState: Codable {
   let score: Int
   let gameOver: Bool
   let victory: Bool
+  let message: String?
 
   enum CodingKeys: String, CodingKey {
     case board
     case score
     case gameOver = "game_over"
     case victory
+    case message
+  }
+}
+
+enum GameMessageType: Codable {
+  case gameState
+  case other(String)
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.singleValueContainer()
+    let raw = try container.decode(String.self)
+    switch raw {
+    case "game_state":
+      self = .gameState
+    default:
+      self = .other(raw)
+    }
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    switch self {
+    case .gameState:
+      try container.encode("game_state")
+    case .other(let raw):
+      try container.encode(raw)
+    }
   }
 }
 
 struct GameMessage: Codable {
-  let type: String
+  let type: GameMessageType
   let data: GameState
 }
 

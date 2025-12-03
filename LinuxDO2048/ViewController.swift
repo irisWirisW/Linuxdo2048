@@ -16,7 +16,7 @@ class ViewController: NSViewController {
   }()
 
   private lazy var tokenTextField: NSTextField = {
-    let textField = NSTextField(frame: .zero)
+    let textField = ShortcutTextField(frame: .zero)
     textField.placeholderString = "Enter JWT token"
     textField.stringValue = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NjQ3MTA1NTgsImlhdCI6MTc2NDYyNDE1OCwidXNlcl9pZCI6IjFlYTYxMzM2LTk1ZjctNDE5MC1hYjc2LTZlNmVkMmRlMmYzNSJ9.O_BLaglzYMD8lS6fyIzmhuvke_WBB6QisMVynKHMsFI"
     return textField
@@ -28,7 +28,7 @@ class ViewController: NSViewController {
   }()
 
   private lazy var cookieTextField: NSTextField = {
-    let textField = NSTextField(frame: .zero)
+    let textField = ShortcutTextField(frame: .zero)
     textField.placeholderString = "Paste full Cookie from browser (optional, for Cloudflare bypass)"
     return textField
   }()
@@ -307,34 +307,46 @@ extension ViewController: WebSocketManagerDelegate {
       guard let self = self else { return }
       self.currentGameState = gameState
       self.gameView.updateBoard(gameState.board)
-      self.scoreLabel.stringValue = "Score: \(gameState.score)"
+	      self.scoreLabel.stringValue = "Score: \(gameState.score)"
 
-      if gameState.victory {
-        self.statusLabel.stringValue = "Victory! You won!"
-        self.statusLabel.textColor = .systemGreen
-      } else if gameState.gameOver {
-        self.statusLabel.stringValue = "Game Over"
-        self.statusLabel.textColor = .systemRed
-        
-        if self.isAutoPlaying {
-          self.statusLabel.stringValue = "Game Over - Restarting..."
-          // 1.5秒后自动重新开始
-          DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            guard self.isAutoPlaying else { return }
-            self.webSocketManager.startNewGame()
-          }
-        }
-      } else {
-        self.statusLabel.stringValue = "Playing..."
-        self.statusLabel.textColor = .systemGreen
-        
-        if self.isAutoPlaying {
-          // 添加一点延迟，让动画看起来更自然，也避免发送太快
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            self.runAutoPlayStep()
-          }
-        }
-      }
+	      // 优先使用服务器返回的 message，如果没有再用本地默认文案
+	      let serverMessage = gameState.message?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+	      if gameState.victory {
+	        self.statusLabel.textColor = .systemGreen
+	        self.statusLabel.stringValue =
+	          (serverMessage?.isEmpty == false) ? serverMessage! : "Victory! You won!"
+	      } else if gameState.gameOver {
+	        self.statusLabel.textColor = .systemRed
+
+	        if self.isAutoPlaying {
+	          let base =
+	            (serverMessage?.isEmpty == false) ? serverMessage! : "Game Over"
+	          self.statusLabel.stringValue = "\(base) - Restarting..."
+	          // 1.5秒后自动重新开始
+	          DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+	            guard self.isAutoPlaying else { return }
+	            self.webSocketManager.startNewGame()
+	          }
+	        } else {
+	          self.statusLabel.stringValue =
+	            (serverMessage?.isEmpty == false) ? serverMessage! : "Game Over"
+	        }
+	      } else {
+	        self.statusLabel.textColor = .systemGreen
+	        if serverMessage?.isEmpty == false {
+	          self.statusLabel.stringValue = serverMessage!
+	        } else {
+	          self.statusLabel.stringValue = "Playing..."
+	        }
+
+	        if self.isAutoPlaying {
+	          // 添加一点延迟，让动画看起来更自然，也避免发送太快
+	          DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+	            self.runAutoPlayStep()
+	          }
+	        }
+	      }
     }
   }
 
