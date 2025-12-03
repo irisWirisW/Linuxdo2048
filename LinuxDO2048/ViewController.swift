@@ -9,7 +9,7 @@ import GlyphixTextFx
 
 class ViewController: NSViewController {
 
-  private let webSocketManager = WebSocketManager()
+  private let sessionManager = GameSessionManager()
 
   private lazy var tokenLabel: NSTextField = {
     let label = NSTextField(labelWithString: "Token:")
@@ -117,25 +117,12 @@ class ViewController: NSViewController {
     return label
   }()
 
-  private var currentGameState: GameState?
-  private let aiPlayer = AIPlayer()
-  private var isAutoPlaying = false
   private var animationsEnabledByUser = true
-
-  private struct PendingMove {
-    let boardBefore: [[Int]]
-    let scoreBefore: Int
-    let direction: moveDirection
-    let isAutoPlay: Bool
-    let timestamp: TimeInterval
-  }
-
-  private var pendingMove: PendingMove?
 
   override func viewDidLoad() {
     super.viewDidLoad()
 
-    webSocketManager.delegate = self
+    sessionManager.delegate = self
     setupUI()
     gameView.animationsEnabled = animationsEnabledByUser
   }
@@ -230,11 +217,6 @@ class ViewController: NSViewController {
   }
 
   override func keyDown(with event: NSEvent) {
-    guard webSocketManager != nil, currentGameState?.gameOver == false else {
-      super.keyDown(with: event)
-      return
-    }
-
     let direction: moveDirection
     switch event.keyCode {
     case 126: direction = .up
@@ -245,18 +227,9 @@ class ViewController: NSViewController {
     }
 
     if direction != .noMove {
-      if let state = currentGameState {
-        pendingMove = PendingMove(
-          boardBefore: state.board,
-          scoreBefore: state.score,
-          direction: direction,
-          isAutoPlay: false,
-          timestamp: Date().timeIntervalSince1970
-        )
-      }
       // 在发送移动前预测棋盘状态
       gameView.predictMove(direction: direction)
-      webSocketManager.sendMove(direction: direction)
+      sessionManager.handleUserMove(direction: direction)
     } else {
       super.keyDown(with: event)
     }
@@ -273,7 +246,7 @@ class ViewController: NSViewController {
     UserDefaults.standard.set(token, forKey: "LinuxDO2048Token")
 
     let cookie = cookieTextField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    webSocketManager.connect(token: token, cookie: cookie.isEmpty ? nil : cookie)
+    sessionManager.connect(token: token, cookie: cookie.isEmpty ? nil : cookie)
     connectButton.isEnabled = false
     disconnectButton.isEnabled = true
     newGameButton.isEnabled = true
@@ -282,27 +255,25 @@ class ViewController: NSViewController {
   }
 
   @objc private func disconnectButtonTapped() {
-    webSocketManager.disconnect()
+    sessionManager.disconnect()
     connectButton.isEnabled = true
     disconnectButton.isEnabled = false
     newGameButton.isEnabled = false
     autoPlayButton.isEnabled = false
-    stopAutoPlay()
     statusLabel.stringValue = "Disconnected"
   }
 
   @objc private func newGameButtonTapped() {
-    webSocketManager.startNewGame()
+    sessionManager.startNewGame()
   }
 
   @objc private func autoPlayButtonTapped() {
-    isAutoPlaying.toggle()
+    let isAutoPlaying = sessionManager.toggleAutoPlay()
     if isAutoPlaying {
       autoPlayButton.title = "Stop Auto"
       // 自动播放时强制关闭动画，加快速度，并禁用开关
       gameView.animationsEnabled = false
       animationToggleButton.isEnabled = false
-      runAutoPlayStep()
     } else {
       autoPlayButton.title = "Auto Play"
       // 恢复用户选择的动画开关状态
@@ -313,47 +284,9 @@ class ViewController: NSViewController {
 
   @objc private func animationToggleChanged() {
     animationsEnabledByUser = (animationToggleButton.state == .on)
-    if !isAutoPlaying {
+    if !sessionManager.isAutoPlaying {
       gameView.animationsEnabled = animationsEnabledByUser
     }
-  }
-
-  private func runAutoPlayStep() {
-    guard isAutoPlaying, let gameState = currentGameState, !gameState.gameOver else {
-      return
-    }
-
-    // 在后台线程计算最佳移动，以免阻塞UI
-    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-      guard let self = self else { return }
-      let bestMove = self.aiPlayer.getBestMove(board: gameState.board)
-      
-      DispatchQueue.main.async {
-        guard self.isAutoPlaying else { return }
-        
-        if bestMove != .noMove {
-          self.pendingMove = PendingMove(
-            boardBefore: gameState.board,
-            scoreBefore: gameState.score,
-            direction: bestMove,
-            isAutoPlay: true,
-            timestamp: Date().timeIntervalSince1970
-          )
-          self.gameView.predictMove(direction: bestMove)
-          self.webSocketManager.sendMove(direction: bestMove)
-        } else {
-          // 如果AI没有找到移动（比如卡住了），尝试随机移动或者停止
-          // 这里简单地停止
-          self.stopAutoPlay()
-          self.showAlert(message: "AI cannot find a move!")
-        }
-      }
-    }
-  }
-
-  private func stopAutoPlay() {
-    isAutoPlaying = false
-    autoPlayButton.title = "Auto Play"
   }
 
   private func showAlert(message: String) {
@@ -365,85 +298,65 @@ class ViewController: NSViewController {
   }
 }
 
-extension ViewController: WebSocketManagerDelegate {
-	  func didReceiveGameState(_ gameState: GameState) {
-	    DispatchQueue.main.async { [weak self] in
-	      guard let self = self else { return }
-	      self.currentGameState = gameState
-	      self.gameView.updateBoard(gameState.board)
-	      self.scoreLabel.text = "Score: \(gameState.score)"
+extension ViewController: GameSessionManagerDelegate {
+  func gameSessionManager(
+    _ manager: GameSessionManager,
+    didUpdateGameState gameState: GameState,
+    spawnStats: (two: Int, four: Int, total: Int)?
+  ) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else { return }
 
-	      // 分析这一步中新生成的 2/4，并更新统计与 UI
-	      if let move = self.pendingMove {
-	        self.pendingMove = nil
-	        GameAnalyticsManager.shared.recordStep(
-	          boardBefore: move.boardBefore,
-	          scoreBefore: move.scoreBefore,
-	          direction: move.direction,
-	          isAutoPlay: move.isAutoPlay,
-	          timestamp: move.timestamp,
-	          newState: gameState
-	        )
+      self.gameView.updateBoard(gameState.board)
+      self.scoreLabel.text = "Score: \(gameState.score)"
 
-	        let stats = GameAnalyticsManager.shared.currentSpawnStats()
-	        if stats.total > 0 {
-	          let p2 = Double(stats.two) / Double(stats.total) * 100.0
-	          let p4 = Double(stats.four) / Double(stats.total) * 100.0
-	          self.spawnStatsLabel.stringValue = String(
-	            format: "Spawn 2/4: %.1f%% / %.1f%%", p2, p4)
-	        } else {
-	          self.spawnStatsLabel.stringValue = "Spawn 2/4: -- / --"
-	        }
-	      }
+      if let stats = spawnStats, stats.total > 0 {
+        let p2 = Double(stats.two) / Double(stats.total) * 100.0
+        let p4 = Double(stats.four) / Double(stats.total) * 100.0
+        self.spawnStatsLabel.stringValue = String(
+          format: "Spawn 2/4: %.1f%% / %.1f%%", p2, p4)
+      } else {
+        self.spawnStatsLabel.stringValue = "Spawn 2/4: -- / --"
+      }
 
-	      // 优先使用服务器返回的 message，如果没有再用本地默认文案
-	      let serverMessage = gameState.message?.trimmingCharacters(in: .whitespacesAndNewlines)
+      // 优先使用服务器返回的 message，如果没有再用本地默认文案
+      let serverMessage = gameState.message?.trimmingCharacters(in: .whitespacesAndNewlines)
 
-	      if gameState.victory {
-	        self.statusLabel.textColor = .systemGreen
-	        self.statusLabel.stringValue =
-	          (serverMessage?.isEmpty == false) ? serverMessage! : "Victory! You won!"
-	      } else if gameState.gameOver {
-	        self.statusLabel.textColor = .systemRed
+      if gameState.victory {
+        self.statusLabel.textColor = .systemGreen
+        self.statusLabel.stringValue =
+          (serverMessage?.isEmpty == false) ? serverMessage! : "Victory! You won!"
+      } else if gameState.gameOver {
+        self.statusLabel.textColor = .systemRed
 
-		        if self.isAutoPlaying {
-		          let base =
-		            (serverMessage?.isEmpty == false) ? serverMessage! : "Game Over"
-		          self.statusLabel.stringValue = "\(base) - Restarting..."
-		          // 一段时间后自动重新开始
-		          DispatchQueue.main.asyncAfter(deadline: .now() + AppConfig.Animation.autoPlayRestartDelay) {
-	            guard self.isAutoPlaying else { return }
-	            self.webSocketManager.startNewGame()
-	          }
-	        } else {
-	          self.statusLabel.stringValue =
-	            (serverMessage?.isEmpty == false) ? serverMessage! : "Game Over"
-	        }
-	      } else {
-	        self.statusLabel.textColor = .systemGreen
-	        if serverMessage?.isEmpty == false {
-	          self.statusLabel.stringValue = serverMessage!
-	        } else {
-	          self.statusLabel.stringValue = "Playing..."
-	        }
+        if self.sessionManager.isAutoPlaying {
+          let base =
+            (serverMessage?.isEmpty == false) ? serverMessage! : "Game Over"
+          self.statusLabel.stringValue = "\(base) - Restarting..."
+        } else {
+          self.statusLabel.stringValue =
+            (serverMessage?.isEmpty == false) ? serverMessage! : "Game Over"
+        }
+      } else {
+        self.statusLabel.textColor = .systemGreen
+        if serverMessage?.isEmpty == false {
+          self.statusLabel.stringValue = serverMessage!
+        } else {
+          self.statusLabel.stringValue = "Playing..."
+        }
+      }
+    }
+  }
 
-		        if self.isAutoPlaying {
-		          // 自动播放时减少延迟，加快操作速度
-		          DispatchQueue.main.asyncAfter(deadline: .now() + AppConfig.Animation.autoPlayStepDelay) {
-		            self.runAutoPlayStep()
-		          }
-	        }
-	      }
-	    }
-	  }
-
-  func didDisconnect(error: Error?) {
+  func gameSessionManagerDidDisconnect(_ manager: GameSessionManager, error: Error?) {
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
       self.connectButton.isEnabled = true
       self.disconnectButton.isEnabled = false
       self.autoPlayButton.isEnabled = false
-      self.stopAutoPlay()
+      self.autoPlayButton.title = "Auto Play"
+      self.animationToggleButton.isEnabled = true
+      self.gameView.animationsEnabled = self.animationsEnabledByUser
       self.statusLabel.stringValue = "Disconnected"
       self.statusLabel.textColor = .secondaryLabelColor
 
