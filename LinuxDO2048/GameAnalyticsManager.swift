@@ -170,7 +170,7 @@ final class GameAnalyticsManager {
     guard let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
       return nil
     }
-    let dir = base.appendingPathComponent("LinuxDO2048", isDirectory: true)
+    let dir = base.appendingPathComponent(AppConfig.Analytics.directoryName, isDirectory: true)
     if !fm.fileExists(atPath: dir.path) {
       try? fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: nil)
     }
@@ -179,7 +179,7 @@ final class GameAnalyticsManager {
 
   private func appendSessionToDisk(_ session: GameSessionLog) {
     guard let dir = analyticsDirectory() else { return }
-    let fileURL = dir.appendingPathComponent("game_sessions.bin")
+    let fileURL = dir.appendingPathComponent(AppConfig.Analytics.binaryFileName)
 
     let encoder = JSONEncoder()
     encoder.outputFormatting = []

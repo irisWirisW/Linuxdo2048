@@ -406,12 +406,12 @@ extension ViewController: WebSocketManagerDelegate {
 	      } else if gameState.gameOver {
 	        self.statusLabel.textColor = .systemRed
 
-	        if self.isAutoPlaying {
-	          let base =
-	            (serverMessage?.isEmpty == false) ? serverMessage! : "Game Over"
-	          self.statusLabel.stringValue = "\(base) - Restarting..."
-	          // 1.5秒后自动重新开始
-	          DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+		        if self.isAutoPlaying {
+		          let base =
+		            (serverMessage?.isEmpty == false) ? serverMessage! : "Game Over"
+		          self.statusLabel.stringValue = "\(base) - Restarting..."
+		          // 一段时间后自动重新开始
+		          DispatchQueue.main.asyncAfter(deadline: .now() + AppConfig.Animation.autoPlayRestartDelay) {
 	            guard self.isAutoPlaying else { return }
 	            self.webSocketManager.startNewGame()
 	          }
@@ -427,11 +427,11 @@ extension ViewController: WebSocketManagerDelegate {
 	          self.statusLabel.stringValue = "Playing..."
 	        }
 
-	        if self.isAutoPlaying {
-	          // 自动播放时减少延迟，加快操作速度
-	          DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-	            self.runAutoPlayStep()
-	          }
+		        if self.isAutoPlaying {
+		          // 自动播放时减少延迟，加快操作速度
+		          DispatchQueue.main.asyncAfter(deadline: .now() + AppConfig.Animation.autoPlayStepDelay) {
+		            self.runAutoPlayStep()
+		          }
 	        }
 	      }
 	    }

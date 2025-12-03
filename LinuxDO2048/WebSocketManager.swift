@@ -16,7 +16,7 @@ class WebSocketManager: NSObject {
     private var urlSession: URLSession?
 
     func connect(token: String, cookie: String? = nil) {
-        guard let url = URL(string: "wss://2048.linux.do/ws?token=\(token)") else {
+        guard let url = AppConfig.Network.websocketURL(token: token) else {
             return
         }
 
@@ -27,11 +27,11 @@ class WebSocketManager: NSObject {
         request.setValue("gzip, deflate, br, zstd", forHTTPHeaderField: "Accept-Encoding")
         request.setValue("en", forHTTPHeaderField: "Accept-Language")
         request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-        request.setValue("https://2048.linux.do", forHTTPHeaderField: "Origin")
+        request.setValue(AppConfig.Network.origin, forHTTPHeaderField: "Origin")
         request.setValue("no-cache", forHTTPHeaderField: "Pragma")
         request.setValue("permessage-deflate; client_max_window_bits", forHTTPHeaderField: "Sec-WebSocket-Extensions")
         request.setValue("13", forHTTPHeaderField: "Sec-WebSocket-Version")
-        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
+        request.setValue(AppConfig.Network.userAgent, forHTTPHeaderField: "User-Agent")
 
         // 添加认证Cookie
         if let fullCookie = cookie {

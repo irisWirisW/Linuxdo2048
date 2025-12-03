@@ -105,7 +105,7 @@ struct MergeResult {
   private func updateAnimation() {
     guard isAnimating else { return }
 
-    animationProgress += 0.1
+    animationProgress += CGFloat(AppConfig.Animation.gameViewFrameStep)
 
     if animationProgress >= 1.0 {
       animationProgress = 1.0

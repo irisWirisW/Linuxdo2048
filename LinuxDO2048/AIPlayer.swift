@@ -7,8 +7,8 @@
 
 import Foundation
 
-class AIPlayer {
-  private let maxDepth = 3
+  class AIPlayer {
+	  private let maxDepth = AppConfig.AI.maxSearchDepth
   private let prob2 = 0.9
   private let prob4 = 0.1
   
