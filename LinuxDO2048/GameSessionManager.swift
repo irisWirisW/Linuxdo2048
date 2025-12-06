@@ -12,10 +12,12 @@ protocol GameSessionManagerDelegate: AnyObject {
   func gameSessionManager(
     _ manager: GameSessionManager,
     didUpdateGameState state: GameState,
-    spawnStats: (two: Int, four: Int, total: Int)?
+    spawnStats: SpawnStats?
   )
 
   func gameSessionManagerDidDisconnect(_ manager: GameSessionManager, error: Error?)
+
+  func gameSessionManager(_ manager: GameSessionManager, didReceiveErrorMessage message: String)
 }
 
 final class GameSessionManager: NSObject {
@@ -23,7 +25,8 @@ final class GameSessionManager: NSObject {
   weak var delegate: GameSessionManagerDelegate?
 
   private let webSocketManager = WebSocketManager()
-  private let aiPlayer = AIPlayer()
+  private var aiPlayer: AI2048Protocol
+  private(set) var currentAIType: AIType
 
   private(set) var currentGameState: GameState?
   private(set) var isAutoPlaying: Bool = false
@@ -31,7 +34,7 @@ final class GameSessionManager: NSObject {
   private struct PendingMove {
     let boardBefore: [[Int]]
     let scoreBefore: Int
-    let direction: moveDirection
+    let direction: MoveDirection
     let isAutoPlay: Bool
     let timestamp: TimeInterval
   }
@@ -39,8 +42,41 @@ final class GameSessionManager: NSObject {
   private var pendingMove: PendingMove?
 
   override init() {
+    // 根据配置选择AI实现
+    let aiType = AppConfig.AIConfig.aiType
+    self.currentAIType = aiType
+
+    switch aiType {
+    case .expectimax:
+      self.aiPlayer = AIPlayer()
+    case .smart:
+      self.aiPlayer = SmartAI(searchDepth: AppConfig.AIConfig.smartSearchDepth)
+    case .httpAPI:
+      self.aiPlayer = HTTPAIPlayer()
+    }
+
     super.init()
     webSocketManager.delegate = self
+  }
+
+  /// 切换AI类型
+  func switchAI(to aiType: AIType) {
+    guard aiType != currentAIType else { return }
+
+    currentAIType = aiType
+
+    switch aiType {
+    case .expectimax:
+      aiPlayer = AIPlayer()
+    case .smart:
+      aiPlayer = SmartAI(searchDepth: AppConfig.AIConfig.smartSearchDepth)
+    case .httpAPI:
+      aiPlayer = HTTPAIPlayer()
+    }
+
+    #if DEBUG
+      print("[AI] Switched to: \(aiType)")
+    #endif
   }
 
   // MARK: - Public API
@@ -58,7 +94,7 @@ final class GameSessionManager: NSObject {
     webSocketManager.startNewGame()
   }
 
-  func handleUserMove(direction: moveDirection) {
+  func handleUserMove(direction: MoveDirection) {
     guard direction != .noMove, let state = currentGameState, !state.gameOver else {
       return
     }
@@ -132,7 +168,7 @@ extension GameSessionManager: WebSocketManagerDelegate {
     currentGameState = gameState
 
     // 如果有挂起的移动，将其记录到 Analytics
-    var spawnStats: (two: Int, four: Int, total: Int)?
+    var spawnStats: SpawnStats?
 
     if let move = pendingMove {
       pendingMove = nil
@@ -146,8 +182,7 @@ extension GameSessionManager: WebSocketManagerDelegate {
         newState: gameState
       )
 
-      let stats = GameAnalyticsManager.shared.currentSpawnStats()
-      spawnStats = stats
+      spawnStats = GameAnalyticsManager.shared.currentSpawnStats()
     }
 
     delegate?.gameSessionManager(self, didUpdateGameState: gameState, spawnStats: spawnStats)
@@ -171,9 +206,12 @@ extension GameSessionManager: WebSocketManagerDelegate {
     }
   }
 
+  func didReceiveErrorMessage(_ message: String) {
+    delegate?.gameSessionManager(self, didReceiveErrorMessage: message)
+  }
+
   func didDisconnect(error: Error?) {
     stopAutoPlay()
     delegate?.gameSessionManagerDidDisconnect(self, error: error)
   }
 }
-

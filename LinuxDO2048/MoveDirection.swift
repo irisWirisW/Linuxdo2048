@@ -7,11 +7,10 @@
 
 import Foundation
 
-enum moveDirection: String, Codable {
+enum MoveDirection: String, Codable {
   case left = "left"
   case right = "right"
-  case up = "up"
+  case upward = "up"
   case down = "down"
   case noMove = ""
 }
-

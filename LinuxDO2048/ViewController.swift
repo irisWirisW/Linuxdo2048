@@ -4,11 +4,11 @@
 //
 
 import Cocoa
-import SnapKit
 import GlyphixTextFx
+import SnapKit
 
 class ViewController: NSViewController {
-
+  // swiftlint:disable:previous type_body_length
   private let sessionManager = GameSessionManager()
 
   private lazy var tokenLabel: NSTextField = {
@@ -76,9 +76,36 @@ class ViewController: NSViewController {
   }()
 
   private lazy var animationToggleButton: NSButton = {
-    let button = NSButton(checkboxWithTitle: "Animations", target: self, action: #selector(animationToggleChanged))
+    let button = NSButton(
+      checkboxWithTitle: "Animations", target: self, action: #selector(animationToggleChanged))
     button.state = .on
     return button
+  }()
+
+  private lazy var aiTypeLabel: NSTextField = {
+    let label = NSTextField(labelWithString: "AI:")
+    return label
+  }()
+
+  private lazy var aiTypePopUp: NSPopUpButton = {
+    let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    popUp.addItem(withTitle: "Smart AI")
+    popUp.addItem(withTitle: "Expectimax AI")
+    popUp.addItem(withTitle: "HTTP AI")
+
+    // 根据当前AI类型设置默认选项
+    switch sessionManager.currentAIType {
+    case .smart:
+      popUp.selectItem(at: 0)
+    case .expectimax:
+      popUp.selectItem(at: 1)
+    case .httpAPI:
+      popUp.selectItem(at: 2)
+    }
+
+    popUp.target = self
+    popUp.action = #selector(aiTypeChanged)
+    return popUp
   }()
 
   private lazy var scoreLabel: GlyphixTextLabel = {
@@ -137,6 +164,7 @@ class ViewController: NSViewController {
     return true
   }
 
+  // swiftlint:disable:next function_body_length
   private func setupUI() {
     view.wantsLayer = true
     view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
@@ -149,7 +177,15 @@ class ViewController: NSViewController {
     cookieStackView.orientation = .horizontal
     cookieStackView.spacing = 8
 
-    let buttonStackView = NSStackView(views: [connectButton, disconnectButton, newGameButton, autoPlayButton, animationToggleButton])
+    let aiStackView = NSStackView(views: [aiTypeLabel, aiTypePopUp])
+    aiStackView.orientation = .horizontal
+    aiStackView.spacing = 8
+    aiStackView.alignment = .centerY
+
+    let buttonStackView = NSStackView(views: [
+      connectButton, disconnectButton, newGameButton,
+      autoPlayButton, animationToggleButton,
+    ])
     buttonStackView.orientation = .horizontal
     buttonStackView.spacing = 8
 
@@ -161,6 +197,7 @@ class ViewController: NSViewController {
     view.addSubview(tokenStackView)
     view.addSubview(cookieStackView)
     view.addSubview(buttonStackView)
+    view.addSubview(aiStackView)
     view.addSubview(scoreStackView)
     view.addSubview(gameView)
     view.addSubview(instructionsLabel)
@@ -190,8 +227,17 @@ class ViewController: NSViewController {
       make.leading.equalToSuperview().offset(20)
     }
 
+    aiStackView.snp.makeConstraints { make in
+      make.top.equalTo(buttonStackView.snp.bottom).offset(10)
+      make.leading.equalToSuperview().offset(20)
+    }
+
+    aiTypePopUp.snp.makeConstraints { make in
+      make.width.greaterThanOrEqualTo(130)
+    }
+
     scoreStackView.snp.makeConstraints { make in
-      make.top.equalTo(buttonStackView.snp.bottom).offset(20)
+      make.top.equalTo(aiStackView.snp.bottom).offset(20)
       make.leading.equalToSuperview().offset(20)
     }
 
@@ -217,9 +263,9 @@ class ViewController: NSViewController {
   }
 
   override func keyDown(with event: NSEvent) {
-    let direction: moveDirection
+    let direction: MoveDirection
     switch event.keyCode {
-    case 126: direction = .up
+    case 126: direction = .upward
     case 125: direction = .down
     case 123: direction = .left
     case 124: direction = .right
@@ -252,6 +298,9 @@ class ViewController: NSViewController {
     newGameButton.isEnabled = true
     autoPlayButton.isEnabled = true
     statusLabel.stringValue = "Connecting..."
+
+    // 连接后将键盘输入焦点移到游戏区域（ViewController 接收方向键）
+    view.window?.makeFirstResponder(view)
   }
 
   @objc private func disconnectButtonTapped() {
@@ -289,6 +338,47 @@ class ViewController: NSViewController {
     }
   }
 
+  @objc private func aiTypeChanged() {
+    let selectedIndex = aiTypePopUp.indexOfSelectedItem
+    let newAIType: AIType
+    switch selectedIndex {
+    case 0: newAIType = .smart
+    case 1: newAIType = .expectimax
+    case 2: newAIType = .httpAPI
+    default: newAIType = .smart
+    }
+
+    // 如果正在自动播放，先停止
+    if sessionManager.isAutoPlaying {
+      _ = sessionManager.toggleAutoPlay()
+      autoPlayButton.title = "Auto Play"
+      animationToggleButton.isEnabled = true
+      gameView.animationsEnabled = animationsEnabledByUser
+    }
+
+    // 切换AI
+    sessionManager.switchAI(to: newAIType)
+
+    // 更新状态标签
+    let aiName: String
+    switch newAIType {
+    case .smart: aiName = "Smart AI"
+    case .expectimax: aiName = "Expectimax AI"
+    case .httpAPI: aiName = "HTTP AI"
+    }
+    statusLabel.textColor = .systemBlue
+    statusLabel.stringValue = "Switched to \(aiName)"
+
+    // 2秒后恢复原状态
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+      guard let self = self else { return }
+      if self.sessionManager.currentGameState != nil {
+        self.statusLabel.textColor = .systemGreen
+        self.statusLabel.stringValue = "Playing..."
+      }
+    }
+  }
+
   private func showAlert(message: String) {
     let alert = NSAlert()
     alert.messageText = message
@@ -302,7 +392,7 @@ extension ViewController: GameSessionManagerDelegate {
   func gameSessionManager(
     _ manager: GameSessionManager,
     didUpdateGameState gameState: GameState,
-    spawnStats: (two: Int, four: Int, total: Int)?
+    spawnStats: SpawnStats?
   ) {
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
@@ -311,10 +401,10 @@ extension ViewController: GameSessionManagerDelegate {
       self.scoreLabel.text = "Score: \(gameState.score)"
 
       if let stats = spawnStats, stats.total > 0 {
-        let p2 = Double(stats.two) / Double(stats.total) * 100.0
-        let p4 = Double(stats.four) / Double(stats.total) * 100.0
+        let percent2 = Double(stats.two) / Double(stats.total) * 100.0
+        let percent4 = Double(stats.four) / Double(stats.total) * 100.0
         self.spawnStatsLabel.stringValue = String(
-          format: "Spawn 2/4: %.1f%% / %.1f%%", p2, p4)
+          format: "Spawn 2/4: %.1f%% / %.1f%%", percent2, percent4)
       } else {
         self.spawnStatsLabel.stringValue = "Spawn 2/4: -- / --"
       }
@@ -365,4 +455,13 @@ extension ViewController: GameSessionManagerDelegate {
       }
     }
   }
+
+  func gameSessionManager(_ manager: GameSessionManager, didReceiveErrorMessage message: String) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else { return }
+      self.statusLabel.textColor = .systemOrange
+      self.statusLabel.stringValue = message
+    }
+  }
+  // swiftlint:disable:next file_length
 }

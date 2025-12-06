@@ -13,12 +13,13 @@ import Foundation
 struct BoardEngine {
 
   /// 完整模拟一次移动，返回新棋盘以及合并信息
-  static func simulateMove(board: [[Int]], direction: moveDirection) -> MergeResult {
+  static func simulateMove(board: [[Int]], direction: MoveDirection) -> MergeResult {
+    // swiftlint:disable:previous cyclomatic_complexity function_body_length
     var newBoard = Array(repeating: Array(repeating: 0, count: 4), count: 4)
     var merges: [MergeInfo] = []
 
     switch direction {
-    case .up:
+    case .upward:
       for col in 0..<4 {
         let originalPositions = (0..<4).compactMap { row in
           board[row][col] != 0 ? row : nil
@@ -118,9 +119,10 @@ struct BoardEngine {
   }
 
   /// 简化版：只关心是否移动 + 新棋盘（供 AI 使用）
-  static func simulateMoveSimple(board: [[Int]], direction: moveDirection)
-    -> (moved: Bool, board: [[Int]])
-  {
+  static func simulateMoveSimple(
+    board: [[Int]],
+    direction: MoveDirection
+  ) -> (moved: Bool, board: [[Int]]) {
     let result = simulateMove(board: board, direction: direction)
     let moved = result.board != board
     return (moved, result.board)
@@ -128,23 +130,24 @@ struct BoardEngine {
 
   /// 合并一维数组并追踪合并对 (结果索引, 源1索引, 源2索引)
   private static func mergeValuesWithTracking(_ values: [Int]) -> ([Int], [(Int, Int, Int)]) {
+    // swiftlint:disable:previous large_tuple
     var result: [Int] = []
+    // swiftlint:disable:next large_tuple
     var mergePairs: [(Int, Int, Int)] = []
-    var i = 0
+    var idx = 0
     var resultIndex = 0
 
-    while i < values.count {
-      if i + 1 < values.count && values[i] == values[i + 1] {
-        result.append(values[i] * 2)
-        mergePairs.append((resultIndex, i, i + 1))
-        i += 2
+    while idx < values.count {
+      if idx + 1 < values.count && values[idx] == values[idx + 1] {
+        result.append(values[idx] * 2)
+        mergePairs.append((resultIndex, idx, idx + 1))
+        idx += 2
       } else {
-        result.append(values[i])
-        i += 1
+        result.append(values[idx])
+        idx += 1
       }
       resultIndex += 1
     }
     return (result, mergePairs)
   }
 }
-

@@ -5,8 +5,14 @@
 //  收集对局数据，用于统计 2/4 出现概率以及后续 AI 训练。
 //
 
-import Foundation
 import Compression
+import Foundation
+
+struct SpawnStats {
+  let two: Int
+  let four: Int
+  let total: Int
+}
 
 struct GameStepLog: Codable {
   let stepIndex: Int
@@ -56,8 +62,8 @@ final class GameAnalyticsManager {
   private var lastStepEndedGame: Bool = false
 
   // 当前对局的 2/4 统计
-  func currentSpawnStats() -> (two: Int, four: Int, total: Int) {
-    return (count2, count4, totalNewTiles)
+  func currentSpawnStats() -> SpawnStats {
+    return SpawnStats(two: count2, four: count4, total: totalNewTiles)
   }
 
   private func ensureSessionStarted(at time: TimeInterval) {
@@ -73,10 +79,11 @@ final class GameAnalyticsManager {
     }
   }
 
+  // swiftlint:disable:next function_parameter_count function_body_length
   func recordStep(
     boardBefore: [[Int]],
     scoreBefore: Int,
-    direction: moveDirection,
+    direction: MoveDirection,
     isAutoPlay: Bool,
     timestamp: TimeInterval,
     newState: GameState
@@ -84,21 +91,24 @@ final class GameAnalyticsManager {
     ensureSessionStarted(at: timestamp)
 
     // 使用 BoardEngine 预测移动结果（不含新块）
-    let simulated = BoardEngine.simulateMove(board: boardBefore, direction: direction).board
+    let simulated = BoardEngine.simulateMove(
+      board: boardBefore,
+      direction: direction
+    ).board
 
     var newRow: Int?
     var newCol: Int?
     var newValue: Int?
 
-    for r in 0..<4 {
-      for c in 0..<4 {
-        let beforeVal = simulated[r][c]
-        let afterVal = newState.board[r][c]
+    for row in 0..<4 {
+      for col in 0..<4 {
+        let beforeVal = simulated[row][col]
+        let afterVal = newState.board[row][col]
         if beforeVal != afterVal {
           if beforeVal == 0 && afterVal > 0 {
             // 认为是在这里生成了新块
-            newRow = r
-            newCol = c
+            newRow = row
+            newCol = col
             newValue = afterVal
           }
         }
@@ -166,13 +176,25 @@ final class GameAnalyticsManager {
   }
 
   private func analyticsDirectory() -> URL? {
-    let fm = FileManager.default
-    guard let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+    let fileManager = FileManager.default
+    guard
+      let base = fileManager.urls(
+        for: .applicationSupportDirectory,
+        in: .userDomainMask
+      ).first
+    else {
       return nil
     }
-    let dir = base.appendingPathComponent(AppConfig.Analytics.directoryName, isDirectory: true)
-    if !fm.fileExists(atPath: dir.path) {
-      try? fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: nil)
+    let dir = base.appendingPathComponent(
+      AppConfig.Analytics.directoryName,
+      isDirectory: true
+    )
+    if !fileManager.fileExists(atPath: dir.path) {
+      try? fileManager.createDirectory(
+        at: dir,
+        withIntermediateDirectories: true,
+        attributes: nil
+      )
     }
     return dir
   }
@@ -196,8 +218,8 @@ final class GameAnalyticsManager {
     record.append(header)
     record.append(compressedData)
 
-    let fm = FileManager.default
-    if fm.fileExists(atPath: fileURL.path) {
+    let fileManager = FileManager.default
+    if fileManager.fileExists(atPath: fileURL.path) {
       if let handle = try? FileHandle(forWritingTo: fileURL) {
         defer { try? handle.close() }
         do {
@@ -221,12 +243,16 @@ final class GameAnalyticsManager {
     guard !data.isEmpty else { return data }
 
     return data.withUnsafeBytes { (srcBuffer: UnsafeRawBufferPointer) -> Data? in
-      guard let srcBase = srcBuffer.baseAddress?.assumingMemoryBound(to: UInt8.self) else {
+      guard
+        let srcBase = srcBuffer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+      else {
         return nil
       }
 
       // 目标缓冲区长度至少为源长度；如果返回 0 说明压缩失败
-      let destBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: data.count)
+      let destBuffer = UnsafeMutablePointer<UInt8>.allocate(
+        capacity: data.count
+      )
       defer { destBuffer.deallocate() }
 
       let compressedSize = compression_encode_buffer(

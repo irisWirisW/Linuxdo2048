@@ -7,6 +7,7 @@
 
 import Foundation
 
+// swiftlint:disable:next function_body_length
 func testGameDebugManager() {
   let debugManager = GameDebugManager()
 
@@ -89,7 +90,7 @@ func testGameDebugManager() {
     [2, 0, 0, 0],
   ]
   debugManager.captureState(board7)
-  debugManager.analyzeAndPrint(direction: .up)
+  debugManager.analyzeAndPrint(direction: .upward)
 
   print("\n═══════════════════════════════════════════════════════")
   print("  测试完成")

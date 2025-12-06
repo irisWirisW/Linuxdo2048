@@ -53,14 +53,14 @@ struct GameMessage: Codable {
 }
 
 struct MoveData: Codable {
-  let direction: moveDirection
+  let direction: MoveDirection
 }
 
 struct MoveMessage: Codable {
   let type: String
   let data: MoveData
 
-  init(direction: moveDirection) {
+  init(direction: MoveDirection) {
     self.type = "move"
     self.data = MoveData(direction: direction)
   }

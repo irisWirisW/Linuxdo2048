@@ -113,6 +113,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				03129B0F2EE1DBB50046F2A5 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				036988B92EDF1F3D00932441 /* LinuxDO2048 */,
@@ -207,6 +208,7 @@
 			packageReferences = (
 				03CB37EA2EDF2D2700FA7676 /* XCRemoteSwiftPackageReference "SnapKit" */,
 				03CB37FB2EE0095A00FA7676 /* XCRemoteSwiftPackageReference "GlyphixTextFx" */,
+				03129B0D2EE1DB940046F2A5 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 036988B82EDF1F3D00932441 /* Products */;
@@ -269,6 +271,10 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		03129B0F2EE1DBB50046F2A5 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = 03129B0E2EE1DBB50046F2A5 /* SwiftLintBuildToolPlugin */;
+		};
 		036988C92EDF1F4000932441 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 036988B62EDF1F3D00932441 /* LinuxDO2048 */;
@@ -592,6 +598,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		03129B0D2EE1DB940046F2A5 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/SimplyDanny/SwiftLintPlugins";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.62.2;
+			};
+		};
 		03CB37EA2EDF2D2700FA7676 /* XCRemoteSwiftPackageReference "SnapKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/SnapKit/SnapKit.git";
@@ -611,6 +625,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		03129B0E2EE1DBB50046F2A5 /* SwiftLintBuildToolPlugin */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 03129B0D2EE1DB940046F2A5 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */;
+			productName = "plugin:SwiftLintBuildToolPlugin";
+		};
 		03CB37EB2EDF2D2700FA7676 /* SnapKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 03CB37EA2EDF2D2700FA7676 /* XCRemoteSwiftPackageReference "SnapKit" */;
